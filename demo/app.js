@@ -860,10 +860,24 @@ function demoDate(daysAgo, hour) {
   d.setHours(hour || 10, 0, 0, 0);
   return d.toISOString();
 }
+const DEMO_IMAGE_VERSION = 2;
 async function seedDemoIfNeeded() {
   if (!window.DEMO_SEED) return;
   const existing = await idbGetAll("cards");
-  if (existing.length) return;
+  if (existing.length) {
+    const imageRec = await idbGet("meta", "demoImageVersion");
+    if (!imageRec || imageRec.value < DEMO_IMAGE_VERSION) {
+      const seedNames = new Set(window.DEMO_SEED.map((row) => row[0]));
+      for (const card of existing) {
+        if (!seedNames.has(card.name)) continue;
+        card.frontPhoto = window.DEMO_FRONT_IMG || card.frontPhoto;
+        card.backPhoto = window.DEMO_BACK_IMG || card.backPhoto;
+        await idbPut("cards", card);
+      }
+      await idbPut("meta", { key: "demoImageVersion", value: DEMO_IMAGE_VERSION });
+    }
+    return;
+  }
   for (const row of window.DEMO_SEED) {
     const records = (row[17] || []).map((r) => ({
       id: uid(),
@@ -885,6 +899,7 @@ async function seedDemoIfNeeded() {
     card.backPhoto = window.DEMO_BACK_IMG || null;
     await idbPut("cards", card);
   }
+  await idbPut("meta", { key: "demoImageVersion", value: DEMO_IMAGE_VERSION });
   if (!(await idbGet("meta", "passcode"))) await setupPasscode("1234");
 }
 
